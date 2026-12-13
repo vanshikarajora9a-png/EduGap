@@ -1,6 +1,7 @@
 import streamlit as st
 
 from database import (
+    create_database,
     save_student,
     get_students,
     update_student,
@@ -8,6 +9,7 @@ from database import (
     save_assessment,
     get_assessments
 )
+create_database()
 from analysis_engine import generate_student_insights
 
 
