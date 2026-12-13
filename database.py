@@ -1,65 +1,25 @@
 
-import sqlite3
+import streamlit as st
+from datetime import datetime
+
 
 # --------------------------------
-# 1. CREATE DATABASE AND TABLES
+# 1. INITIALIZE DEMO STORAGE
 # --------------------------------
 
 def create_database():
 
-    connection = sqlite3.connect("edugap.db")
+    if "demo_students" not in st.session_state:
+        st.session_state.demo_students = []
 
-    cursor = connection.cursor()
+    if "demo_assessments" not in st.session_state:
+        st.session_state.demo_assessments = []
 
-    # STUDENT TABLE
+    if "next_student_id" not in st.session_state:
+        st.session_state.next_student_id = 1
 
-    cursor.execute("""
-    CREATE TABLE IF NOT EXISTS students (
-
-        student_id INTEGER PRIMARY KEY AUTOINCREMENT,
-
-        name TEXT NOT NULL,
-
-        student_class TEXT NOT NULL,
-
-        board TEXT NOT NULL,
-
-        subjects TEXT NOT NULL
-
-    )
-    """)
-
-    # ASSESSMENT TABLE
-
-    cursor.execute("""
-    CREATE TABLE IF NOT EXISTS assessments (
-
-        assessment_id INTEGER PRIMARY KEY AUTOINCREMENT,
-
-        student_id INTEGER NOT NULL,
-
-        subject TEXT NOT NULL,
-
-        marks_obtained REAL NOT NULL,
-
-        maximum_marks REAL NOT NULL,
-
-        percentage REAL NOT NULL,
-
-        normalized_score REAL NOT NULL,
-
-        assessment_date TEXT DEFAULT CURRENT_TIMESTAMP,
-
-        FOREIGN KEY (student_id)
-        REFERENCES students(student_id)
-
-    )
-    """)
-
-    connection.commit()
-    connection.close()
-
-    print("EduGap database created successfully!")
+    if "next_assessment_id" not in st.session_state:
+        st.session_state.next_assessment_id = 1
 
 
 # --------------------------------
@@ -68,24 +28,19 @@ def create_database():
 
 def save_student(name, student_class, board, subjects):
 
-    connection = sqlite3.connect("edugap.db")
+    student_id = st.session_state.next_student_id
 
-    cursor = connection.cursor()
+    student = (
+        student_id,
+        name,
+        student_class,
+        board,
+        ",".join(subjects)
+    )
 
-    subjects_text = ",".join(subjects)
+    st.session_state.demo_students.append(student)
 
-    cursor.execute("""
-    INSERT INTO students
-    (name, student_class, board, subjects)
-    VALUES (?, ?, ?, ?)
-    """, (name, student_class, board, subjects_text))
-
-    student_id = cursor.lastrowid
-
-    connection.commit()
-    connection.close()
-
-    print("Student profile saved successfully!")
+    st.session_state.next_student_id += 1
 
     return student_id
 
@@ -96,58 +51,46 @@ def save_student(name, student_class, board, subjects):
 
 def update_student(student_id, name, student_class, board, subjects):
 
-    connection = sqlite3.connect("edugap.db")
+    updated_students = []
 
-    cursor = connection.cursor()
+    for student in st.session_state.demo_students:
 
-    subjects_text = ",".join(subjects)
+        if student[0] == student_id:
 
-    cursor.execute("""
-    UPDATE students
-    SET name = ?,
-        student_class = ?,
-        board = ?,
-        subjects = ?
-    WHERE student_id = ?
-    """, (
-        name,
-        student_class,
-        board,
-        subjects_text,
-        student_id
-    ))
+            updated_student = (
+                student_id,
+                name,
+                student_class,
+                board,
+                ",".join(subjects)
+            )
 
-    connection.commit()
-    connection.close()
+            updated_students.append(updated_student)
 
-    print("Student profile updated successfully!")
+        else:
+
+            updated_students.append(student)
+
+    st.session_state.demo_students = updated_students
 
 
 # --------------------------------
 # 4. DELETE STUDENT PROFILE
 # --------------------------------
+
 def delete_student(student_id):
 
-    connection = sqlite3.connect("edugap.db")
-    cursor = connection.cursor()
+    st.session_state.demo_students = [
+        student
+        for student in st.session_state.demo_students
+        if student[0] != student_id
+    ]
 
-    # Delete the student's assessment history first
-    cursor.execute(
-        "DELETE FROM assessments WHERE student_id = ?",
-        (student_id,)
-    )
-
-    # Then delete the student profile
-    cursor.execute(
-        "DELETE FROM students WHERE student_id = ?",
-        (student_id,)
-    )
-
-    connection.commit()
-    connection.close()
-
-    print("Student profile and assessment history deleted successfully!")
-
+    st.session_state.demo_assessments = [
+        record
+        for record in st.session_state.demo_assessments
+        if record[1] != student_id
+    ]
 
 
 # --------------------------------
@@ -156,17 +99,7 @@ def delete_student(student_id):
 
 def get_students():
 
-    connection = sqlite3.connect("edugap.db")
-
-    cursor = connection.cursor()
-
-    cursor.execute("SELECT * FROM students")
-
-    students = cursor.fetchall()
-
-    connection.close()
-
-    return students
+    return st.session_state.demo_students
 
 
 # --------------------------------
@@ -175,36 +108,31 @@ def get_students():
 
 def save_assessment(student_id, results):
 
-    connection = sqlite3.connect("edugap.db")
-
-    cursor = connection.cursor()
-
     for subject, values in results.items():
 
-        cursor.execute("""
-        INSERT INTO assessments
-        (
+        assessment = (
+
+            st.session_state.next_assessment_id,
+
             student_id,
+
             subject,
-            marks_obtained,
-            maximum_marks,
-            percentage,
-            normalized_score
-        )
-        VALUES (?, ?, ?, ?, ?, ?)
-        """, (
-            student_id,
-            subject,
+
             values["Marks_Obtained"],
+
             values["Maximum_Marks"],
+
             values["Percentage"],
-            values["Normalized_Score"]
-        ))
 
-    connection.commit()
-    connection.close()
+            values["Normalized_Score"],
 
-    print("Assessment results saved successfully!")
+            datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+        )
+
+        st.session_state.demo_assessments.append(assessment)
+
+        st.session_state.next_assessment_id += 1
 
 
 # --------------------------------
@@ -213,26 +141,23 @@ def save_assessment(student_id, results):
 
 def get_assessments(student_id):
 
-    connection = sqlite3.connect("edugap.db")
+    assessments = [
 
-    cursor = connection.cursor()
+        record
+        for record in st.session_state.demo_assessments
+        if record[1] == student_id
 
-    cursor.execute("""
-    SELECT *
-    FROM assessments
-    WHERE student_id = ?
-    ORDER BY assessment_date DESC
-    """, (student_id,))
+    ]
 
-    assessments = cursor.fetchall()
-
-    connection.close()
-
-    return assessments
+    return sorted(
+        assessments,
+        key=lambda record: record[0],
+        reverse=True
+    )
 
 
 # --------------------------------
-# 8. INITIALIZE DATABASE
+# 8. INITIALIZE DEMO STORAGE
 # --------------------------------
 
 create_database()
