@@ -9,7 +9,7 @@ from database import (
     save_assessment,
     get_assessments
 )
-create_database()
+
 from analysis_engine import generate_student_insights
 
 
@@ -244,9 +244,7 @@ elif page == "Student Analysis":
 
             st.session_state.assessment_results = None
 
-            st.success(
-                "Student information saved permanently!"
-            )
+            st.success("Student information saved for this demo session!")
 
     # --------------------------------
     # PREVIOUSLY REGISTERED STUDENTS
@@ -533,7 +531,7 @@ elif page == "Student Analysis":
                 # Store the latest results in session state
                 st.session_state.assessment_results = results
 
-                # Save results permanently in SQLite
+                # # Save assessment results in the current demo session
                 save_assessment(
                     profile["Student_ID"],
                     results
