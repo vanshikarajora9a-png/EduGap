@@ -22,6 +22,8 @@ st.set_page_config(
     page_icon="📚",
     layout="wide"
 )
+# Initialize demo storage
+create_database()
 
 
 # --------------------------------
